@@ -1,6 +1,6 @@
 {
   "id": "com.dorp.xplauncher",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "vendor": "Dorp",
   "type": "web",
   "main": "index.html",
@@ -11,5 +11,5 @@
   "splashBackground": "splash.png",
   "resolution": "1920x1080",
   "disableBackHistoryAPI": true,
-  "handlesRelaunch": true
+  "supportGIP": true
 }

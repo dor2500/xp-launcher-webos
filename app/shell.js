@@ -15,7 +15,8 @@ function letter(id) {
 function bd(t) { return '<bdi>' + esc(t) + '</bdi>'; }
 var APPICON = { 'com.webos.app.livetv': ic('display'), 'com.webos.app.browser': ic('globe'), 'com.palm.app.settings': ic('control'), 'com.webos.app.mediadiscovery': ic('wmp'), 'com.webos.app.discovery': ic('addrem') };
 var store = { get: function (k, d) { try { var v = JSON.parse(localStorage.getItem('xp.' + k)); return v == null ? d : v; } catch (e) { return d; } }, set: function (k, v) { try { localStorage.setItem('xp.' + k, JSON.stringify(v)); } catch (e) {} } };
-var cfg = Object.assign({ wall: 'bliss', wallPos: 'cover', scale: 2, saver: 5, user: 'משתמש', sounds: true, boot: true }, store.get('cfg', {}));
+var cfg = Object.assign({ wall: 'bliss', wallPos: 'cover', scale: 2, saver: 5, user: '', sounds: true, boot: true }, store.get('cfg', {}));
+if (!cfg.user || cfg.user === 'משתמש' || cfg.user === 'User') cfg.user = _('משתמש');
 function saveCfg() { store.set('cfg', cfg); }
 
 /* ---- screen ---- */
@@ -95,16 +96,16 @@ function openMenu(items, x, y, opt) {
     n++;
     var e = el('div', 'mi' + (o.sub ? ' sub' : '') + (o.dis ? ' dis' : '') + (o.b ? ' b' : '') + (o.ck ? ' ck' : '') + (o.dot ? ' dot' : ''), (o.i ? '<img src="' + icon(o.i, 32) + '">' : '') + '<span>' + bd(o.t) + '</span>');
     f(e, function () { if (o.dis) return; if (o.sub) return sub(); closeMenus(); hideStart(); o.go && o.go(); }, o.ctx);
-    function sub(noFocus) { if (e._open) return; var r = rect(e); while (X.menus.length && X.menus[X.menus.length - 1] !== rec) popMenu(); openMenu(o.sub, r.l + 3, r.t - 3, { prog: opt.prog, from: e, noFocus: noFocus }); }
+    function sub(noFocus) { if (e._open) return; var r = rect(e); while (X.menus.length && X.menus[X.menus.length - 1] !== rec) popMenu(); openMenu(o.sub, RTL ? r.l + 3 : r.r - 3, r.t - 3, { prog: opt.prog, from: e, noFocus: noFocus }); }
     e._hot = function (mouse) { if (mouse) { while (X.menus.length > 1 && X.menus[X.menus.length - 1] !== rec && X.menus.indexOf(rec) >= 0 && X.menus[X.menus.length - 1].from !== e) popMenu(); if (o.sub) sub(true); } };
-    e._key = function (d) { if (d === 'L' && o.sub) { sub(); return true; } if (d === 'R' && opt.from) { popMenu(true); return true; } return false; };
+    e._key = function (d) { if (d === (RTL ? 'L' : 'R') && o.sub) { sub(); return true; } if (d === (RTL ? 'R' : 'L') && opt.from) { popMenu(true); return true; } return false; };
     m.appendChild(e);
   });
-  if (!n) m.appendChild(el('div', 'mi dis', '<span>(ריק)</span>'));
+  if (!n) m.appendChild(el('div', 'mi dis', _('<span>(ריק)</span>')));
   $('#menus').appendChild(m);
   if (opt.prog) m.style.gridTemplateRows = 'repeat(' + Math.min(Math.max(n, 1), Math.floor((H - 46) / 21)) + ',21px)';
-  var w = m.offsetWidth, h = m.offsetHeight, l = x - w;
-  if (l < 0) l = opt.from ? Math.max(0, Math.min(W - w, rect(opt.from).r - 3)) : 0;
+  var w = m.offsetWidth, h = m.offsetHeight, l = RTL ? x - w : x;
+  if (RTL ? l < 0 : l + w > W) l = !opt.from ? (RTL ? 0 : W - w) : RTL ? Math.max(0, Math.min(W - w, rect(opt.from).r - 3)) : Math.max(0, rect(opt.from).l + 3 - w);
   m.style.left = Math.min(l, W - w) + 'px';
   var top = opt.up ? y - h : y; if (top + h > H - (opt.prog ? 32 : 2)) top = opt.prog || opt.from ? H - h - 32 : Math.max(0, y - h);
   m.style.top = Math.max(0, top) + 'px';
@@ -112,7 +113,7 @@ function openMenu(items, x, y, opt) {
 }
 function popMenu(focus) { var m = X.menus.pop(); if (!m) return; m.el.remove(); if (m.close) m.close(); if (focus) setF(m.from && document.contains(m.from) ? m.from : null); }
 function closeMenus() { while (X.menus.length) popMenu(); }
-function ctxAt(e, items) { var r = rect(e); closeMenus(); openMenu(items, X.mx != null && X.mouse ? X.mx : (r.l + r.r) / 2 + 40, X.mx != null && X.mouse ? X.my : (r.t + r.b) / 2, { from: X.mouse ? null : e }); }
+function ctxAt(e, items) { var r = rect(e); closeMenus(); openMenu(items, X.mx != null && X.mouse ? X.mx : (r.l + r.r) / 2 + (RTL ? 40 : -40), X.mx != null && X.mouse ? X.my : (r.t + r.b) / 2, { from: X.mouse ? null : e }); }
 
 /* ---- windows ---- */
 X.wins = []; X.active = null; var zi = 1, wid = 0;
@@ -126,7 +127,7 @@ function win(o) {
   }
   cap.appendChild(f(el('div', 'cb x', '<i></i>'), function () { close(w); }));
   e.appendChild(cap); w.body = el('div', 'body'); 
-  if (o.menu) { var mb = el('div', 'mbar'); o.menu.forEach(function (m) { var b = f(el('div', 'mb', esc(m.t)), function () { var r = rect(b); b.classList.add('on'); openMenu(m.sub, r.r, r.b, { from: b }).close = function () { b.classList.remove('on'); }; }); mb.appendChild(b); }); if (!o.fixed) mb.appendChild(el('div', 'fl', '<img src="a/c/flag.png">')); w.body.appendChild(mb); }
+  if (o.menu) { var mb = el('div', 'mbar'); o.menu.forEach(function (m) { var b = f(el('div', 'mb', esc(m.t)), function () { var r = rect(b); b.classList.add('on'); openMenu(m.sub, RTL ? r.r : r.l, r.b, { from: b }).close = function () { b.classList.remove('on'); }; }); mb.appendChild(b); }); if (!o.fixed) mb.appendChild(el('div', 'fl', '<img src="a/c/flag.png">')); w.body.appendChild(mb); }
   e.appendChild(w.body); $('#wins').appendChild(e);
   w.setTitle = function (t) { w.title = t; cap.querySelector('span').textContent = t; drawTasks(); };
   w.w = Math.min(o.w || 400, W); w.h = o.h ? Math.min(o.h, H - 30) : 0; e.style.width = o.w ? w.w + 'px' : 'auto'; if (w.h) e.style.height = w.h + 'px';
@@ -161,8 +162,8 @@ function btn(t, go, def, dis) { var b = el('div', 'btn sk' + (def ? ' def' : '')
 function msg(title, html, i, buttons, sound) {
   snd(sound || (i === 'info' ? 'ding' : 'error'));
   win({ title: title, modal: true, fixed: true, build: function (w) {
-    var b = w.body; b.classList.add('dlg'); b.innerHTML = '<div class="row" style="align-items:flex-start;max-width:330px;min-width:190px"><img src="' + ic(i || 'info', 32) + '" style="width:32px;height:32px;margin-left:12px"><div style="padding-top:3px;overflow-wrap:anywhere">' + html + '</div></div>';
-    var r = el('div', 'btns'); r.style.justifyContent = 'center'; (buttons || [['אישור']]).forEach(function (x, n) { r.appendChild(btn(x[0], function () { close(w); x[1] && x[1](); }, !n)); }); b.appendChild(r);
+    var b = w.body; b.classList.add('dlg'); b.innerHTML = '<div class="row" style="align-items:flex-start;max-width:330px;min-width:190px"><img src="' + ic(i || 'info', 32) + '" style="width:32px;height:32px;margin-inline-end:12px"><div style="padding-top:3px;overflow-wrap:anywhere">' + html + '</div></div>';
+    var r = el('div', 'btns'); r.style.justifyContent = 'center'; (buttons || [[_('אישור')]]).forEach(function (x, n) { r.appendChild(btn(x[0], function () { close(w); x[1] && x[1](); }, !n)); }); b.appendChild(r);
   } });
 }
 
@@ -171,29 +172,29 @@ function drawTasks() {
   var t = $('#tasks'); if (!t) return; var fw = F && F._w; t.innerHTML = '';
   X.wins.forEach(function (w) {
     if (w.modal) return; var b = el('div', 'tk sk' + (X.active === w || (X.active && X.active.modal && X.active.prev === w) ? ' act' : ''), '<img src="' + icon(w.icon, 32) + '"><span>' + esc(w.title) + '</span>'); b._w = w;
-    f(b, function () { if (X.lastAct === w && !w.min) minimize(w); else { if (w.min) snd('restore'); activate(w); } }, function () { ctxAt(b, [{ t: 'שחזר', dis: !w.min && !w.max, go: function () { if (w.max) maximize(w); activate(w); } }, { t: 'מזער', dis: w.min, go: function () { minimize(w); } }, { t: 'הגדל', dis: w.max || w.h === 0, go: function () { activate(w); maximize(w); } }, '-', { t: 'סגור', b: 1, go: function () { close(w); } }]); });
+    f(b, function () { if (X.lastAct === w && !w.min) minimize(w); else { if (w.min) snd('restore'); activate(w); } }, function () { ctxAt(b, [{ t: _('שחזר'), dis: !w.min && !w.max, go: function () { if (w.max) maximize(w); activate(w); } }, { t: _('מזער'), dis: w.min, go: function () { minimize(w); } }, { t: _('הגדל'), dis: w.max || w.h === 0, go: function () { activate(w); maximize(w); } }, '-', { t: _('סגור'), b: 1, go: function () { close(w); } }]); });
     t.appendChild(b); if (fw === w) { F = null; setF(b, true); }
   });
 }
 function drawBar() {
   var b = $('#bar'); b.innerHTML = '';
-  var s = f(el('div', '', '<img src="a/c/flag.png"><b>התחל</b>'), toggleStart, function () { ctxAt(s, barMenu()); }); s.id = 'sbtn'; b.appendChild(s);
+  var s = f(el('div', '', _('<img src="a/c/flag.png"><b>התחל</b>')), toggleStart, function () { ctxAt(s, barMenu()); }); s.id = 'sbtn'; b.appendChild(s);
   b.appendChild(el('div', 'grip')); var q = el('div'); q.id = 'ql';
   [['desk', showDesktop], ['ie', function () { run('ie'); }], ['wmp', function () { run('wmp'); }]].forEach(function (x) { q.appendChild(f(el('div', 'q', '<img src="' + ic(x[0], 32) + '">'), x[1])); }); b.appendChild(q);
   b.appendChild(el('div', 'grip')); var t = el('div'); t.id = 'tasks'; b.appendChild(t);
   t.addEventListener('contextmenu', function () { if (!F || !t.contains(F)) { X.mouse = true; openMenu(barMenu(), X.mx, X.my); } });
   var y = el('div', 'sk'); y.id = 'tray';
-  y.appendChild(f(el('div', 'ti', '<img src="' + ic('netc', 32) + '">'), function () { run('net'); })); y.appendChild(f(el('div', 'ti', '<img src="' + ic('sound', 32) + '">'), volPopup, function () { ctxAt(F, [{ t: 'פתח פקד עוצמת קול', b: 1, go: volPopup }, { t: TV.muted ? 'בטל השתקה' : 'השתק', go: function () { TV.setMute(!TV.muted); } }]); }));
+  y.appendChild(f(el('div', 'ti', '<img src="' + ic('netc', 32) + '">'), function () { run('net'); })); y.appendChild(f(el('div', 'ti', '<img src="' + ic('sound', 32) + '">'), volPopup, function () { ctxAt(F, [{ t: _('פתח פקד עוצמת קול'), b: 1, go: volPopup }, { t: TV.muted ? _('בטל השתקה') : _('השתק'), go: function () { TV.setMute(!TV.muted); } }]); }));
   var c = f(el('div'), function () { run('date'); }); c.id = 'clock'; y.appendChild(c); b.appendChild(y); tick(); drawTasks();
 }
-function tick() { var d = new Date(); if ($('#clock')) $('#clock').textContent = d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
-function barMenu() { return [{ t: 'הצג את שולחן העבודה', go: showDesktop }, '-', { t: 'מנהל המשימות', go: function () { run('taskmgr'); } }, '-', { t: 'מאפיינים', go: function () { run('display'); } }]; }
+function tick() { var d = new Date(); if ($('#clock')) $('#clock').textContent = RTL ? d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2) : (d.getHours() % 12 || 12) + ':' + ('0' + d.getMinutes()).slice(-2) + (d.getHours() < 12 ? ' AM' : ' PM'); }
+function barMenu() { return [{ t: _('הצג את שולחן העבודה'), go: showDesktop }, '-', { t: _('מנהל המשימות'), go: function () { run('taskmgr'); } }, '-', { t: _('מאפיינים'), go: function () { run('display'); } }]; }
 function volPopup() {
-  if ($('#volp')) return closePop(); hideStart(); closeMenus(); var v = el('div', '', 'עוצמת קול<div id="vtr"><img src="a/c/tk0.png"></div>'); v.id = 'volp'; $('#pop').appendChild(v); var t = v.querySelector('#vtr');
+  if ($('#volp')) return closePop(); hideStart(); closeMenus(); var v = el('div', '', _('עוצמת קול<div id="vtr"><img src="a/c/tk0.png"></div>')); v.id = 'volp'; $('#pop').appendChild(v); var t = v.querySelector('#vtr');
   function draw() { t.firstChild.style.top = (100 - TV.volume) * .75 + 'px'; m.classList.toggle('on', TV.muted); }
   f(t, function () { closePop(); }); t._key = function (d) { if (d === 'U' && TV.volume < 100) { TV.setVolume(TV.volume + 2); draw(); return true; } if (d === 'D' && TV.volume > 0) { TV.setVolume(TV.volume - 2); draw(); return true; } return d === 'U'; };
   t.addEventListener('mousedown', function (e) { function g(ev) { TV.setVolume(Math.round(100 - (ev.clientY / X.k - rect(t).t - 5) / .75)); draw(); } g(e); t._drag = true; function up() { removeEventListener('mousemove', g); removeEventListener('mouseup', up); } addEventListener('mousemove', g); addEventListener('mouseup', up); });
-  var m = f(el('div', 'ck', '<i></i>השתק'), function () { TV.setMute(!TV.muted); draw(); }); v.appendChild(m); draw(); TV.getVolume(draw); X.ret = F; first();
+  var m = f(el('div', 'ck', _('<i></i>השתק')), function () { TV.setMute(!TV.muted); draw(); }); v.appendChild(m); draw(); TV.getVolume(draw); X.ret = F; first();
 }
 function closePop() { var v = $('#volp'); if (v) { v.remove(); setF(X.ret && document.contains(X.ret) ? X.ret : null); } }
 function balloon(t, h, i, go, stay) {
@@ -209,68 +210,68 @@ function drawStart() {
   var s = $('#start'); s.innerHTML = '<div id="sm-u" class="sk"><div class="tile"><img src="a/c/avatar.png"></div><b>' + esc(cfg.user) + '</b></div><div id="sm-m"><div id="sm-p"></div><div id="sm-r"></div></div><div id="sm-f" class="sk"></div>';
   var p = $('#sm-p'), r = $('#sm-r'), q = $('#sm-f');
   function L(i, t, sub, go, ctx) { var e = f(el('div', 'sp', '<img src="' + icon(i) + '"><div>' + (sub ? '<b>' + esc(t) + '</b><small>' + esc(sub) + '</small>' : bd(t)) + '</div>'), function () { hideStart(); go(); }, ctx && function () { ctxAt(e, ctx); }); p.appendChild(e); return e; }
-  L('ie', 'אינטרנט', 'Internet Explorer', function () { run('ie'); })._def = true; L('display', 'טלוויזיה', 'שידור חי', function () { launch('com.webos.app.livetv'); });
+  L('ie', _('אינטרנט'), 'Internet Explorer', function () { run('ie'); })._def = true; L('display', _('טלוויזיה'), _('שידור חי'), function () { launch('com.webos.app.livetv'); });
   p.appendChild(el('div', 'sep1')); mfu().forEach(function (a) { L('tv:' + a.id, a.title, '', function () { launch(a.id); }, appMenu(a)); });
-  var all = f(el('div', '', 'כל התוכניות<img src="a/c/more.png">'), function () { openAll(); }); all.id = 'allp'; all._key = function (d) { if (d === 'L') { openAll(); return true; } }; p.appendChild(all);
-  function openAll() { if (X.menus.length) return; var z = rect(all); openMenu(programs(), z.l + 8, z.b + 2, { prog: true, up: true, from: all }); }
+  var all = f(el('div', '', _('כל התוכניות<img src="') + pic('more') + '">'), function () { openAll(); }); all.id = 'allp'; all._key = function (d) { if (d === (RTL ? 'L' : 'R')) { openAll(); return true; } }; p.appendChild(all);
+  function openAll() { if (X.menus.length) return; var z = rect(all); openMenu(programs(), RTL ? z.l + 8 : z.r - 8, z.b + 2, { prog: true, up: true, from: all }); }
   all._hot = function (m) { if (m) { clearTimeout(X.at); X.at = setTimeout(function () { if (F === all) { openAll(); } }, 350); } };
-  [['mydocs', 'המסמכים שלי', 1, 'docs'], ['pics', 'התמונות שלי', 1, 'pics'], ['music', 'המוסיקה שלי', 1, 'music'], ['mycomp', 'המחשב שלי', 1, 'mycomp'], 0, ['control', 'לוח הבקרה', 0, 'control'], ['net', 'מיקומי הרשת שלי', 0, 'net'], 0, ['help', 'עזרה ותמיכה', 0, 'help'], ['search', 'חיפוש', 0, 'search'], ['run', 'הפעלה...', 0, 'run']].forEach(function (x) {
+  [['mydocs', _('המסמכים שלי'), 1, 'docs'], ['pics', _('התמונות שלי'), 1, 'pics'], ['music', _('המוסיקה שלי'), 1, 'music'], ['mycomp', _('המחשב שלי'), 1, 'mycomp'], 0, ['control', _('לוח הבקרה'), 0, 'control'], ['net', _('מיקומי הרשת שלי'), 0, 'net'], 0, ['help', _('עזרה ותמיכה'), 0, 'help'], ['search', _('חיפוש'), 0, 'search'], ['run', _('הפעלה...'), 0, 'run']].forEach(function (x) {
     if (!x) return r.appendChild(el('div', 'sep2')); r.appendChild(f(el('div', 'sr', '<img src="' + ic(x[0]) + '">' + (x[2] ? '<b>' + x[1] + '</b>' : x[1])), function () { hideStart(); run(x[3]); }));
   });
-  [['lo0', 'ניתוק', logoffDlg], ['lo2', 'כיבוי המחשב', shutdownDlg]].forEach(function (x) { q.appendChild(f(el('div', 'fb', '<img src="a/c/' + x[0] + '.png">' + x[1]), function () { hideStart(); x[2](); })); });
+  [['lo0', _('ניתוק'), logoffDlg], ['lo2', _('כיבוי המחשב'), shutdownDlg]].forEach(function (x) { q.appendChild(f(el('div', 'fb', '<img src="a/c/' + x[0] + '.png">' + x[1]), function () { hideStart(); x[2](); })); });
 }
 function toggleStart() { if ($('#start').classList.contains('hide')) { closeMenus(); closePop(); drawStart(); $('#start').classList.remove('hide'); $('#sbtn').classList.add('on'); snd('click'); X.sret = F && F.id !== 'sbtn' ? F : null; first(); } else { hideStart(); } }
 function hideStart() { if ($('#start').classList.contains('hide')) return; closeMenus(); $('#start').classList.add('hide'); $('#sbtn').classList.remove('on'); F = null; if (X.sret && document.contains(X.sret)) setF(X.sret); else setF($('#sbtn')); }
 function programs() {
-  var g = /pinball|doom|wolf|angry|ninja|tower|sonic|game|airxonix|pacxon|dave|tetris/i, by = function (a, b) { return a.title.localeCompare(b.title, 'he'); };
+  var g = /pinball|doom|wolf|angry|ninja|tower|sonic|game|airxonix|pacxon|dave|tetris/i, by = function (a, b) { return a.title.localeCompare(b.title, LANG); };
   var it = function (a) { return { t: a.title, i: 'tv:' + a.id, go: function () { launch(a.id); } }; }, games = TV.apps.filter(function (a) { return g.test(a.id + a.title); }).sort(by);
-  return [{ t: 'קטלוג התוכניות של LG', i: 'addrem', go: function () { launch('com.webos.app.discovery'); } }, { t: 'עזרים', i: 'group', sub: [{ t: 'מחשבון', i: 'calc', go: function () { run('calc'); } }, { t: 'פנקס רשימות', i: 'notepad', go: function () { run('notepad'); } }, { t: 'הפעלה...', i: 'run', go: function () { run('run'); } }, { t: 'מנהל המשימות', i: 'task', go: function () { run('taskmgr'); } }, { t: 'סייר Windows', i: 'folder', go: function () { run('docs'); } }] },
-    { t: 'משחקים', i: 'group', sub: [{ t: 'שולה המוקשים', i: 'mine', go: function () { run('winmine'); } }].concat(games.map(it)) }, { t: 'מקורות', i: 'group', sub: function () { return TV.inputs.map(function (x) { return { t: x.label, i: 'pc', go: function () { goInput(x); } }; }); } }]
+  return [{ t: _('קטלוג התוכניות של LG'), i: 'addrem', go: function () { launch('com.webos.app.discovery'); } }, { t: _('עזרים'), i: 'group', sub: [{ t: _('מחשבון'), i: 'calc', go: function () { run('calc'); } }, { t: _('פנקס רשימות'), i: 'notepad', go: function () { run('notepad'); } }, { t: _('הפעלה...'), i: 'run', go: function () { run('run'); } }, { t: _('מנהל המשימות'), i: 'task', go: function () { run('taskmgr'); } }, { t: _('סייר Windows'), i: 'folder', go: function () { run('docs'); } }] },
+    { t: _('משחקים'), i: 'group', sub: [{ t: _('שולה המוקשים'), i: 'mine', go: function () { run('winmine'); } }].concat(games.map(it)) }, { t: _('מקורות'), i: 'group', sub: function () { return TV.inputs.map(function (x) { return { t: x.label, i: 'pc', go: function () { goInput(x); } }; }); } }]
     .concat(TV.apps.filter(function (a) { return !g.test(a.id + a.title); }).sort(by).map(it));
 }
 
 /* ---- launching ---- */
 function launch(id, params) {
   var u = store.get('use', {}); u[id] = (u[id] || 0) + 1; store.set('use', u);
-  var a = app(id) || { title: id }; busy(); TV.launch(id, params, function (e) { if (e) msg(a.title, TV.real ? 'ל- Windows אין אפשרות להפעיל את \'' + esc(a.title) + '\'.<br><br>' + esc(e) : 'במחשב אין טלוויזיה, ולכן היישום \'' + esc(a.title) + '\' לא נפתח.', 'cut_'); });
+  var a = app(id) || { title: id }; busy(); TV.launch(id, params, function (e) { if (e) msg(a.title, TV.real ? _('ל- Windows אין אפשרות להפעיל את \'') + esc(a.title) + '\'.<br><br>' + esc(e) : _('במחשב אין טלוויזיה, ולכן היישום \'') + esc(a.title) + _('\' לא נפתח.'), 'cut_'); });
 }
-function goInput(i) { busy(); TV.input(i, function (e) { if (e) msg(i.label, 'אין אפשרות לעבור אל ' + esc(i.label) + '.', 'cut_'); }); }
+function goInput(i) { busy(); TV.input(i, function (e) { if (e) msg(i.label, _('אין אפשרות לעבור אל ') + esc(i.label) + '.', 'cut_'); }); }
 function busy() { $('#stage').style.cursor = 'progress'; setTimeout(function () { $('#stage').style.cursor = ''; }, 1500); }
 function appMenu(a) {
   return function () {
     var d = store.get('desk', DESK), on = d.indexOf(a.id) >= 0;
-    return [{ t: 'פתח', b: 1, go: function () { launch(a.id); } }, '-', on ? { t: 'מחק', go: function () { unpin(a.id); } } : { t: 'שלח אל שולחן העבודה (צור קיצור דרך)', go: function () { d.push(a.id); store.set('desk', d); drawDesk(); } }, '-', { t: 'מאפיינים', go: function () { props(a); } }];
+    return [{ t: _('פתח'), b: 1, go: function () { launch(a.id); } }, '-', on ? { t: _('מחק'), go: function () { unpin(a.id); } } : { t: _('שלח אל שולחן העבודה (צור קיצור דרך)'), go: function () { d.push(a.id); store.set('desk', d); drawDesk(); } }, '-', { t: _('מאפיינים'), go: function () { props(a); } }];
   };
 }
-function unpin(id) { msg('אישור מחיקת קיצור דרך', 'האם אתה בטוח שברצונך להעביר את \'' + esc((app(id) || {}).title || id) + '\' לסל המיחזור?<br>היישום עצמו יישאר מותקן.', 'bin', [['כן', function () { store.set('desk', store.get('desk', DESK).filter(function (x) { return x !== id; })); var b = store.get('bin', []); if (b.indexOf(id) < 0) b.push(id); store.set('bin', b); drawDesk(); snd('recycle'); }], ['לא']], 'excl'); }
+function unpin(id) { msg(_('אישור מחיקת קיצור דרך'), _('האם אתה בטוח שברצונך להעביר את \'') + esc((app(id) || {}).title || id) + _('\' לסל המיחזור?<br>היישום עצמו יישאר מותקן.'), 'bin', [[_('כן'), function () { store.set('desk', store.get('desk', DESK).filter(function (x) { return x !== id; })); var b = store.get('bin', []); if (b.indexOf(id) < 0) b.push(id); store.set('bin', b); drawDesk(); snd('recycle'); }], [_('לא')]], 'excl'); }
 
 /* ---- desktop ---- */
 var DESK = ['youtube.leanback.v4', 'netflix', 'com.israeltv.plus', 'amazon', 'com.disney.disneyplus-prod', 'com.webos.app.livetv'];
 function drawDesk() {
   var d = $('#desk'), fk = F && F._k; d.innerHTML = '';
-  var L = [['mydocs', 'המסמכים שלי', 'docs'], ['mycomp', 'המחשב שלי', 'mycomp'], ['net', 'מיקומי הרשת שלי', 'net'], ['ie', 'Internet Explorer', 'ie']].map(function (x) { return { i: x[0], t: x[1], k: x[2], go: function () { run(x[2]); }, ctx: [{ t: 'פתח', b: 1, go: function () { run(x[2]); } }, '-', { t: 'מאפיינים', go: function () { run(x[2] === 'mycomp' ? 'system' : x[2] === 'docs' ? 'users' : 'display'); } }] }; });
+  var L = [['mydocs', _('המסמכים שלי'), 'docs'], ['mycomp', _('המחשב שלי'), 'mycomp'], ['net', _('מיקומי הרשת שלי'), 'net'], ['ie', 'Internet Explorer', 'ie']].map(function (x) { return { i: x[0], t: x[1], k: x[2], go: function () { run(x[2]); }, ctx: [{ t: _('פתח'), b: 1, go: function () { run(x[2]); } }, '-', { t: _('מאפיינים'), go: function () { run(x[2] === 'mycomp' ? 'system' : x[2] === 'docs' ? 'users' : 'display'); } }] }; });
   store.get('desk', DESK).forEach(function (id) { var a = app(id); if (a) L.push({ i: 'tv:' + id, t: a.title, k: id, lnk: 1, go: function () { launch(id); }, ctx: appMenu(a) }); });
   var per = Math.floor((H - 34) / 72);
-  function add(o, x, y) { var e = f(el('div', 'dic' + (o.lnk ? ' lnk' : ''), '<div class="im"><img src="' + icon(o.i) + '"></div><span>' + bd(o.t) + '</span>'), o.go, function () { ctxAt(e, o.ctx); }); e._k = o.k; e.style.right = x + 'px'; e.style.top = y + 'px'; d.appendChild(e); if (fk === o.k) { F = null; setF(e, true); } }
+  function add(o, x, y) { var e = f(el('div', 'dic' + (o.lnk ? ' lnk' : ''), '<div class="im"><img src="' + icon(o.i) + '"></div><span>' + bd(o.t) + '</span>'), o.go, function () { ctxAt(e, o.ctx); }); e._k = o.k; e.style[RTL ? 'right' : 'left'] = x + 'px'; e.style.top = y + 'px'; d.appendChild(e); if (fk === o.k) { F = null; setF(e, true); } }
   L.forEach(function (o, i) { add(o, 4 + Math.floor(i / per) * 78, 6 + i % per * 72); });
-  var n = store.get('bin', []).length; add({ i: n ? 'binfull' : 'bin', t: 'סל המיחזור', k: 'bin', go: function () { run('bin'); }, ctx: [{ t: 'פתח', b: 1, go: function () { run('bin'); } }, { t: 'רוקן את סל המיחזור', dis: !n, go: emptyBin }] }, W - 82, H - 100);
+  var n = store.get('bin', []).length; add({ i: n ? 'binfull' : 'bin', t: _('סל המיחזור'), k: 'bin', go: function () { run('bin'); }, ctx: [{ t: _('פתח'), b: 1, go: function () { run('bin'); } }, { t: _('רוקן את סל המיחזור'), dis: !n, go: emptyBin }] }, W - 82, H - 100);
 }
-function emptyBin() { msg('אישור מחיקת פריטים', 'האם אתה בטוח שברצונך לרוקן את סל המיחזור?', 'binfull', [['כן', function () { store.set('bin', []); snd('recycle'); drawDesk(); X.wins.forEach(function (w) { w.reload && w.reload(); }); }], ['לא']], 'excl'); }
-function deskMenu() { return [{ t: 'סדר סמלים', sub: [{ t: 'רענן מיקום', go: drawDesk }] }, { t: 'רענן', go: function () { drawDesk(); if (TV.status === 'ready') TV.refresh(); else TV.connect(); } }, '-', { t: 'חדש', sub: [{ t: 'מסמך טקסט', i: 'txt', go: function () { run('notepad'); } }] }, '-', { t: 'מאפיינים', go: function () { run('display'); } }]; }
+function emptyBin() { msg(_('אישור מחיקת פריטים'), _('האם אתה בטוח שברצונך לרוקן את סל המיחזור?'), 'binfull', [[_('כן'), function () { store.set('bin', []); snd('recycle'); drawDesk(); X.wins.forEach(function (w) { w.reload && w.reload(); }); }], [_('לא')]], 'excl'); }
+function deskMenu() { return [{ t: _('סדר סמלים'), sub: [{ t: _('רענן מיקום'), go: drawDesk }] }, { t: _('רענן'), go: function () { drawDesk(); if (TV.status === 'ready') TV.refresh(); else TV.connect(); } }, '-', { t: _('חדש'), sub: [{ t: _('מסמך טקסט'), i: 'txt', go: function () { run('notepad'); } }] }, '-', { t: _('מאפיינים'), go: function () { run('display'); } }]; }
 
 /* ---- shutdown / log off ---- */
 function choice(o) {
   hideStart(); closeMenus(); X.mret = F; $('#world').classList.add('gray');
-  var v = el('div', 'veil'), d = el('div', 'sdlg'); d.style.cssText = 'width:' + o.w + 'px;height:' + o.h + 'px;left:' + (W - o.w) / 2 + 'px;top:' + (H - o.h) / 2 + 'px;background:url(a/c/' + o.bg + '.png) 0 0/100% 100%';
+  var v = el('div', 'veil'), d = el('div', 'sdlg'); d.style.cssText = 'width:' + o.w + 'px;height:' + o.h + 'px;left:' + (W - o.w) / 2 + 'px;top:' + (H - o.h) / 2 + 'px;background:url(' + pic(o.bg) + ') 0 0/100% 100%';
   d.innerHTML = '<h1>' + o.t + '</h1><img class="flg" src="a/c/sdflag.png">'; var s = el('div', 'sbs'); if (o.top) s.style.top = o.top + 'px';
-  o.b.forEach(function (x, i) { var b = f(el('div', 'sb', '<i></i>' + x[0]), function () { end(); x[2](); }); b.firstChild.style.backgroundImage = 'url(a/c/' + x[1] + '.png)'; if (i === o.def) b._def = true; s.appendChild(b); }); d.appendChild(s); d.appendChild(btn('ביטול', end)); v.appendChild(d); $('#modal').appendChild(v);
+  o.b.forEach(function (x, i) { var b = f(el('div', 'sb', '<i></i>' + x[0]), function () { end(); x[2](); }); b.firstChild.style.backgroundImage = 'url(a/c/' + x[1] + '.png)'; if (i === o.def) b._def = true; s.appendChild(b); }); d.appendChild(s); d.appendChild(btn(_('ביטול'), end)); v.appendChild(d); $('#modal').appendChild(v);
   v._back = end; function end() { v.remove(); $('#world').classList.remove('gray'); F = null; setF(X.mret && document.contains(X.mret) ? X.mret : $('#sbtn')); } first();
 }
-function needTv(what) { return function (e) { if (e) { $('#full').innerHTML = ''; msg('כיבוי המחשב', TV.real ? 'הטלוויזיה לא אישרה ל- Windows ' + what + '.<br>אשר את החיבור דרך הבלון שליד השעון ונסה שוב.' : 'במחשב אין טלוויזיה לכבות.', 'info'); } }; }
-function shutdownDlg() { choice({ t: 'כבה את המחשב', bg: 'sd', w: 313, h: 198, def: 1, b: [['המתנה', 'sdb3', function () { TV.screenOff(needTv('לכבות את המסך')); }], ['כיבוי', 'sdb0', function () { leaving('shutdown', 'Windows מתבצע כיבוי...', function () { TV.power(needTv('לכבות אותה')); }); }], ['הפעלה מחדש', 'sdb6', function () { leaving('shutdown', 'Windows מתבצע כיבוי...', function () { closeAll(); BOOT.boot(); }); }]] }); }
-function logoffDlg() { choice({ t: 'צא מ- Windows', bg: 'lg', w: 313, h: 198, def: 1, b: [['מסך הבית של LG', 'lgb0', function () { TV.exit(); }], ['נתק', 'lgb3', function () { leaving('logoff', 'שומר את ההגדרות שלך...', function () { closeAll(); BOOT.logon(); }); }]] }); }
+function needTv(what) { return function (e) { if (e) { $('#full').innerHTML = ''; msg(_('כיבוי המחשב'), TV.real ? _('הטלוויזיה לא אישרה ל- Windows ') + what + _('.<br>אשר את החיבור דרך הבלון שליד השעון ונסה שוב.') : _('במחשב אין טלוויזיה לכבות.'), 'info'); } }; }
+function shutdownDlg() { choice({ t: _('כבה את המחשב'), bg: 'sd', w: 313, h: 198, def: 1, b: [[_('המתנה'), 'sdb3', function () { TV.screenOff(needTv(_('לכבות את המסך'))); }], [_('כיבוי'), 'sdb0', function () { leaving('shutdown', _('מבצע כיבוי...'), function () { TV.power(needTv(_('לכבות אותה'))); }); }], [_('הפעלה מחדש'), 'sdb6', function () { leaving('shutdown', _('מבצע כיבוי...'), function () { closeAll(); BOOT.boot(); }); }]] }); }
+function logoffDlg() { choice({ t: _('צא מ- Windows'), bg: 'lg', w: 313, h: 198, def: 1, b: [[_('מסך הבית של LG'), 'lgb0', function () { TV.exit(); }], [_('נתק'), 'lgb3', function () { leaving('logoff', _('שומר את ההגדרות שלך...'), function () { closeAll(); BOOT.logon(); }); }]] }); }
 function closeAll() { X.wins.slice().forEach(function (w) { w.onclose = null; close(w); }); }
-function leaving(s, t, cb) { snd(s); BOOT.message(t.replace('Windows מתבצע', 'מבצע')); setTimeout(cb, 2600); }
+function leaving(s, t, cb) { snd(s); BOOT.message(t); setTimeout(cb, 2600); }
 
 /* ---- input: remote, keyboard, pointer ---- */
 var okT = 0, okE = null, lastIn = Date.now();

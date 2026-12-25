@@ -8,7 +8,7 @@ from PIL import Image,ImageOps,ImageDraw
 from xpfiles import groups,ico,load
 A='../app/a'
 if os.path.isdir(A): shutil.rmtree(A)
-for d in 'cisw': os.makedirs(f'{A}/{d}')
+for d in 'cislw': os.makedirs(f'{A}/{d}')
 def key(im,*cols):
     a=np.array(im.convert('RGBA'))
     for c in cols: a[(a[...,0]==c[0])&(a[...,1]==c[1])&(a[...,2]==c[2])]=0
@@ -25,8 +25,9 @@ def cut(src,name,n=1,flip=False,horiz=False,keep=None,keys=(MG,),k=2):
         if keep and i not in keep: continue
         w,h=(im.width//n,im.height) if horiz else (im.width,im.height//n)
         t=im.crop((i*w,0,i*w+w,h) if horiz else (0,i*h,w,i*h+h))
-        if flip: t=ImageOps.mirror(t)
-        (up(t,k) if k>1 else t).save(f'{A}/c/{name}{i if n>1 else ""}.png')
+        def out(t,d): (up(t,k) if k>1 else t).save(f'{A}/{d}/{name}{i if n>1 else ""}.png')
+        if flip: out(t,'l'); t=ImageOps.mirror(t)  # a/l: left to right, for English
+        out(t,'c')
 L=lambda n:f'out/luna/BLUE_{n}_BMP.png'
 for a in [('STARTBUTTON','start',3,True),('TASKBARBACKGROUND','tb',1,True),('TASKBANDBUTTON','task',6,True),
  ('STARTUSERPANEL','user',1,True),('STARTPANELMFUBACKGROUND','mfu',1,True),('STARTPANELPLACESBACKGROUND','places',1,True),('STARTPANELLOGOFFBACKGROUND','logoff',1,True),
