@@ -1,0 +1,2 @@
+{ "id": "com.dorp.xplauncher.service", "description": "Local TV bridge for the XP launcher",
+  "services": [ { "name": "com.dorp.xplauncher.service", "description": "Local TV bridge for the XP launcher" } ] }

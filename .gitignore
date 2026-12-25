@@ -1,0 +1,11 @@
+# Files that come from your own Windows XP disc. Never commit them.
+app/a/
+app/icon.png
+app/largeIcon.png
+app/splash.png
+build/raw/
+build/out/
+dist/
+node_modules/
+__pycache__/
+*.log

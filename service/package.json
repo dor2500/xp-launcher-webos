@@ -1,0 +1,1 @@
+{ "name": "com.dorp.xplauncher.service", "version": "1.0.0", "description": "Local TV bridge for the XP launcher", "main": "service.js" }
